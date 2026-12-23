@@ -162,7 +162,16 @@ function fixC(c){if(c.start2)return[{...cl(CFG0),...c},0];const n={...cl(CFG0),.
 function fixD(d,c){let f=0;const n={...cl(BLANK),...d};n.subjects.forEach(q=>{if(q.q1!=null)return;f=1;const wk=q.unit=='week';q.q1=wk?q.quota*weeksOf(1,c).length:q.quota;q.q2=wk?q.quota*weeksOf(2,c).length:q.quota;if(wk)for(const k of Object.keys(n.extra))if(k.startsWith(q.id+'~')&&k.split('~').length==3){const a=k.split('~').slice(0,2).join('~');n.extra[a]=(n.extra[a]||0)+n.extra[k];delete n.extra[k]}delete q.quota;delete q.unit});return[n,f]}
 function take(snap){if(Object.values(busy).some(Boolean)){late=snap;return}const got={};snap.docs.forEach(d=>got[d.id]=decD(cl(d.data())));if(!snap.metadata.fromCache)stored=Object.fromEntries(Object.keys(got).map(k=>[k,1]));{const old=(id,[v,f])=>{if(f)stored[id]=0;return v};cfg=got.config?old('config',fixC(got.config)):cl(CFG0);T={};for(const t of cfg.teachers)T[t.id]=got[t.id]?old(t.id,fixD(got[t.id],cfg)):cl(D0[t.id]||BLANK)}if(!snap.metadata.fromCache){ready=true;mem=false;status(snap.docs.length?'저장됨':'예시 자료');boot()}render()}
 function memory(){if(ready)return;mem=ready=true;status('저장 안 됨 (체험만)');boot();render()}
-setTimeout(async()=>{const tm=setTimeout(memory,10000);try{db=window.claude?.use?await claude.use('db'):null;if(!db){clearTimeout(tm);return memory()}db.collection('tt').onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(tm);take(s)},()=>{clearTimeout(tm);ready=false;memory()})}catch{clearTimeout(tm);memory()}});
+let gate='',cloud=null;const inClaude=()=>!!window.claude?.use;
+function listen(){const tm=setTimeout(memory,15000);db.collection('tt').onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(tm);take(s)},()=>{clearTimeout(tm);ready=false;if(cloud){status('연결 끊김');return launch()}memory()})}
+async function launch(){try{if(inClaude()){db=await claude.use('db');return db?listen():memory()}gate='wait';render();cloud??=await import('./cloud.js');const st=await cloud.connect();if(st=='ok'){gate='';db=cloud.db;return listen()}gate=st;status('');render()}catch{if(inClaude())return memory();gate='down';status('');render()}}
+const GATE={wait:()=>'<p class="note">시간표에 연결하는 중입니다.</p>',
+ code:()=>`<h2 class="ask">학교 입장 코드를 넣어 주세요</h2><form data-join><p>이 기기에서 한 번만 넣으면 됩니다.</p><div class="row"><input id="join" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" required aria-label="학교 입장 코드" style="font-size:20px"><button class="p">들어가기</button></div><p id="joinmsg" role="alert"></p></form>`,
+ auth:()=>'<h2 class="ask">익명 로그인이 꺼져 있습니다</h2><p>Firebase 콘솔의 Authentication에서 익명 로그인을 켠 뒤 다시 시도해 주세요.</p>'+GATE.more(),
+ down:()=>'<h2 class="ask">시간표에 연결하지 못했습니다</h2><p>인터넷 연결을 확인해 주세요. 학교에서만 안 된다면 학교망이 막고 있을 수 있습니다. 처음 설정하는 중이라면 Firestore를 만들었는지 확인해 주세요.</p>'+GATE.more(),
+ more:()=>'<div class="row"><button class="p" data-a="retry">다시 시도</button><button data-a="trial">저장하지 않고 예시만 보기</button></div>'};
+document.addEventListener('submit',async e=>{if(!('join'in e.target.dataset))return;e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('joinmsg').textContent='확인하는 중입니다.';try{if(await cloud.join($('join').value.trim()))return launch();$('joinmsg').textContent='코드가 맞지 않습니다. 관리자에게 확인해 주세요.'}catch{$('joinmsg').textContent='연결하지 못했습니다. 잠시 뒤 다시 해 주세요.'}b.disabled=false});
+setTimeout(launch);
 let tt;function toast(s){$('toast').textContent=s;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',3800)}
 
 /* ---------- 주간표 ---------- */
@@ -245,9 +254,9 @@ V.home=()=>{const L=x=>cfg.locks[x]?'<small>잠금</small>':'';return`<h2 class=
 let defer=0,down=0,wait=0;const later=()=>{wait=0;if(down){wait=setTimeout(later,40);return}defer=0;render()};
 addEventListener('pointerdown',()=>down=1,true);for(const x of['pointerup','pointercancel'])addEventListener(x,()=>setTimeout(()=>down=0,30),true);
 function render(){if(defer){if(!wait)wait=setTimeout(later);return}const a=document.activeElement,f=a&&a.id&&$('main').contains(a)?{id:a.id,v:a.value,d:'defaultValue'in a&&a.value!==a.defaultValue,s:a.selectionStart}:null;
- if(ui.role=='teacher'&&!cfg.teachers.some(t=>t.id==ui.t)&&ready)ui.role='';if(ui.role&&ready&&!okIn(lk()))ui.role='';if(ui.role&&!NAV[ui.role].some(n=>n[0]==ui.v))ui.v=NAV[ui.role][0][0];const r=ui.role;
+ if(ui.role=='teacher'&&!cfg.teachers.some(t=>t.id==ui.t)&&ready)ui.role='';if(ui.role&&ready&&!okIn(lk()))ui.role='';if(ui.role&&!NAV[ui.role].some(n=>n[0]==ui.v))ui.v=NAV[ui.role][0][0];const r=gate?'':ui.role;
  document.body.classList.toggle('home',!r);$('who').textContent=r=='admin'?'관리자':r=='grade'?ui.g+'학년 담임':r?tName(ui.t):'';$('sw').hidden=!r;$('undo').hidden=!r;$('undo').disabled=!undoS.length;$('nav').innerHTML=r?NAV[r].map(n=>`<button data-v="${n[0]}" ${n[0]==ui.v?'aria-current="page"':''}>${n[1]}</button>`).join(''):'';
- $('main').innerHTML=!ready&&(r||want)?'<p class="note">시간표를 불러오는 중입니다.</p>':V[r?ui.v:'home']();
+ $('main').innerHTML=gate?GATE[gate]():!ready&&(r||want)?'<p class="note">시간표를 불러오는 중입니다.</p>':V[r?ui.v:'home']();
  if(f&&$(f.id)){const e=$(f.id);if(f.d)e.value=f.v;e.focus({preventScroll:true});try{e.setSelectionRange(f.s,f.s)}catch{}}}
 
 /* ---------- 칸 입력 ---------- */
@@ -288,7 +297,7 @@ let sure='';const twice=(b,id,msg)=>{if(sure==id){sure='';return true}sure=id;b.
 const classUsed=c=>cfg.teachers.some(t=>Object.values(doc(t.id).items).some(i=>i.c==c));
 const A={
  undo(){const u=undoS.pop();if(u)change(u[0],d=>{for(const k in d)delete d[k];Object.assign(d,cl(u[1]))},0)},
- home(){ui.role='';want='';undoS=[];try{localStorage.removeItem('tt-role')}catch{}history.replaceState(null,'',location.pathname+location.search);render();scrollTo(0,0)},enter(b){if(!ready)return toast('자료를 불러오는 중입니다.');enter(b.dataset.id)},gf(b){ui.gf=b.dataset.id;render()},allw(){ui.allw=!ui.allw;render()},
+ retry(){launch()},trial(){gate='';memory()},home(){ui.role='';want='';undoS=[];try{localStorage.removeItem('tt-role')}catch{}history.replaceState(null,'',location.pathname+location.search);render();scrollTo(0,0)},enter(b){if(!ready)return toast('자료를 불러오는 중입니다.');enter(b.dataset.id)},gf(b){ui.gf=b.dataset.id;render()},allw(){ui.allw=!ui.allw;render()},
  lockset(b){pinDlg('set',b.dataset.id,b.dataset.n)},lockoff(b){const x=b.dataset.id;if(twice(b,'k'+x,'한 번 더 누르면 잠금 풀기'))change('config',c=>{delete c.locks[x]},0)},
  gt(b){ui.gt=b.dataset.id;ui.pick='';ui.mv=null;render()},
  pick(b){ui.pick=ui.pick==b.dataset.id?'':b.dataset.id;ui.mv=null;render()},mvx(){ui.mv=null;render()},
@@ -348,7 +357,7 @@ async function xl(){await lib();const B=new ExcelJS.Workbook,s=B.addWorksheet('�
  outW().forEach(w=>{s.addRow([]);const H=s.addRow([semW(w)+'-'+(weeksOf(semW(w)).indexOf(w)+1)+'주',...[0,1,2,3,4].map(d=>DN[d]+' '+md(add(w,d)))]);H.eachCell(c=>{c.border=br;c.font={bold:true};c.alignment={horizontal:'center'}});grid(w).forEach((r,p)=>{const R=s.addRow([p+1,...r.map(c=>c.t)]);for(let x=1;x<7;x++){const c=R.getCell(x);c.border=br;c.alignment={horizontal:'center',vertical:'middle',wrapText:true};const f=r[x-2]?.f;if(f)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF'+f}}}});if(t){const M=s.addRow(['메모',doc(id).memos[w]||'']);s.mergeCells(M.number,2,M.number,6);M.getCell(2).alignment={wrapText:true};M.getCell(1).border=M.getCell(2).border=br}});
  if(t){const q=B.addWorksheet('시수');q.columns=[{width:12},{width:20},...Array(4).fill({width:13})];q.addRow(['반','과목','1학기 입력','1학기 기준','2학기 입력','2학기 기준']).font={bold:true};const r=rowsOf(id);r.forEach(x=>q.addRow(x));if(r.length)q.addRow(['합계','',...['C','D','E','F'].map((L,i)=>({formula:`SUM(${L}2:${L}${r.length+1})`,result:r.reduce((a,x)=>a+x[i+2],0)}))]).font={bold:true}}
  return B.xlsx.writeBuffer()}
-async function out(k){try{const dl=window.claude?.use?await claude.use('downloads'):null;if(!dl)return toast('이 화면에서는 파일을 저장할 수 없습니다.');toast('파일을 만들고 있습니다.');const nm=`${cfg.year}_${ui.rng=='0'?'':ui.rng+'학기_'}${finName()}_시간표`.replace(/[^\p{L}\p{N}_-]+/gu,'_');await dl.save(k=='print'?{filename:nm+'.html',data:printDoc()}:{filename:nm+'.xlsx',data:new Blob([await xl()])});toast('파일을 저장했습니다.')}catch(e){toast(e?.code=='declined'?'저장을 취소했습니다.':'파일을 저장하지 못했습니다.')}}
+async function out(k){try{const dl=inClaude()?await claude.use('downloads'):cloud?.downloads;if(!dl)return toast('이 화면에서는 파일을 저장할 수 없습니다.');toast('파일을 만들고 있습니다.');const nm=`${cfg.year}_${ui.rng=='0'?'':ui.rng+'학기_'}${finName()}_시간표`.replace(/[^\p{L}\p{N}_-]+/gu,'_');await dl.save(k=='print'?{filename:nm+'.html',data:printDoc()}:{filename:nm+'.xlsx',data:new Blob([await xl()])});toast('파일을 저장했습니다.')}catch(e){toast(e?.code=='declined'?'저장을 취소했습니다.':'파일을 저장하지 못했습니다.')}}
 
 /* ---------- 시작 ---------- */
 const route=()=>{const x=location.hash.slice(1),g=/^grade-([1-6])$/.exec(x),t=/^teacher-(\w+)$/.exec(x);return g?'g'+g[1]:t?t[1]:x=='admin'?x:''};

@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 콘솔에서 만든 private/join 문서의 code 값이 학교 입장 코드입니다.
+    function joinCode() {
+      return get(/databases/$(database)/documents/private/join).data.code;
+    }
+    // 지금의 입장 코드로 등록한 기기만 들어올 수 있습니다. 코드를 바꾸면 모두 다시 입력해야 합니다.
+    function isMember() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.code == joinCode();
+    }
+
+    // 시간표 자료
+    match /tt/{id} {
+      allow read, write: if isMember();
+    }
+
+    // 기기 등록: 입장 코드가 맞을 때만
+    match /members/{uid} {
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code == joinCode();
+    }
+
+    // private/join을 비롯한 나머지는 앱에서 읽거나 쓸 수 없습니다.
+  }
+}
