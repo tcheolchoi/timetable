@@ -108,7 +108,7 @@ const SJ=(id,name,q1,q2,grades)=>({id,name,q1,q2,grades,ex:[]});
 
 /* ---------- 상태 ---------- */
 let cfg=cl(CFG0),T={},stored={},db=null,ready=false,mem=false,undoS=[],D0=null;
-let ui={role:'',v:'',t:'t1',g:3,m:'1-3',rng:'0',tool:'in',pick:'',mv:null,fin:'a:0',bv:'g1',bs:'',bc:'',be:0,gf:'',allw:0,open:{}};
+let ui={role:'',v:'',t:'t1',g:3,m:'1-3',rng:'0',tool:'in',pick:'',mv:null,fin:'a:0',bv:'',bs:'',bc:'',be:0,gf:'',allw:0,open:{}};
 const doc=t=>T[t]||BLANK;
 const grs=[1,2,3,4,5,6],classes=g=>[...Array.from({length:cfg.grades[g-1]||0},(_,i)=>`${g}-${i+1}`),...cfg.extra.filter(e=>e.g==g).map(e=>e.n)];
 const allC=()=>grs.flatMap(classes),gOf=c=>{const e=cfg.extra.find(e=>e.n==c);return e?e.g:+String(c)[0]};
@@ -254,7 +254,7 @@ function plan(){const N={},occ={};let clashN=0,diff=0;for(const t of cfg.teacher
 const bAt=(d,p)=>Object.entries(cfg.base).filter(([k])=>k.endsWith(`|${d}|${p}`)).map(([k,e])=>({k,t:k.split('|')[0],...e})).filter(e=>cfg.teachers.some(t=>t.id==e.t)&&(e.g||allC().includes(e.c)));
 const bL=e=>e.g?e.g+'학년':e.c;
 const sjN=(t,q)=>doc(t).subjects.find(x=>x.id==q)?.name||'없는 과목';
-V.base=()=>{const isG=/^g[1-6]$/.test(ui.bv);if(!isG&&!cfg.teachers.some(t=>t.id==ui.bv))ui.bv='g1';const G=/^g[1-6]$/.test(ui.bv)?+ui.bv[1]:0;
+V.base=()=>{const isG=/^g[1-6]$/.test(ui.bv);if(!isG&&!cfg.teachers.some(t=>t.id==ui.bv))ui.bv=cfg.teachers[0].id;const G=/^g[1-6]$/.test(ui.bv)?+ui.bv[1]:0;
  const sj=cfg.teachers.filter(t=>G||t.id==ui.bv).flatMap(t=>doc(t.id).subjects.filter(q=>!G||q.grades.includes(G)).map(q=>({t:t.id,q,id:t.id+'~'+q.id})));if(!sj.some(x=>x.id==ui.bs))ui.bs=sj.length==1?sj[0].id:'';const cur=sj.find(x=>x.id==ui.bs),gm=cur&&doc(cur.t).mode=='grade',cs=!cur?[]:gm?(G?[G]:cur.q.grades).filter(g=>classes(g).length).map(g=>'G'+g):(G?classes(G):allC()).filter(c=>subs(cur.t,c).includes(cur.q));if(!cs.includes(ui.bc))ui.bc=gm&&cs.length==1?cs[0]:'';
  const wk=c=>Object.entries(cfg.base).filter(([k,e])=>k.startsWith(cur.t+'|')&&(e.g?'G'+e.g:e.c)==c&&e.s==cur.q.id).length,P=plan();
  return`<p class="note">매주 같은 요일, 같은 교시에 할 수업을 정합니다. <b>1년 시간표에 넣기</b>를 누르면 각 전담의 시간표에 개학식부터 종업식까지 채워집니다. 학년만 지정한 칸은 그 학년이 반을 넣을 수 있게 열립니다.</p>
