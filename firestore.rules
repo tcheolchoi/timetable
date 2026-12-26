@@ -2,30 +2,91 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 콘솔에서 만든 private/join 문서의 code 값이 학교 입장 코드입니다.
+    // 운영자: 콘솔에서 만든 private/operator 문서의 email과 같은 구글 계정
+    function isOperator() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == get(/databases/$(database)/documents/private/operator).data.email;
+    }
+
+    // ---------- 학교별 자료 ----------
+    match /schools/{sid} {
+      function school() { return get(/databases/$(database)/documents/schools/$(sid)).data; }
+      function codes() { return get(/databases/$(database)/documents/schools/$(sid)/secret/codes).data; }
+      function mine() { return get(/databases/$(database)/documents/schools/$(sid)/members/$(request.auth.uid)).data.code; }
+      function isOpen() { return request.auth != null && school().state == 'active'; }
+      // 입장 코드나 관리자 코드로 등록한 기기
+      function isMember() { return isOpen() && mine() in [codes().join, codes().admin]; }
+      // 관리자 코드로 등록한 기기
+      function isAdmin() { return isOpen() && mine() == codes().admin; }
+
+      // 학교 이름과 상태만 들어 있습니다.
+      allow get: if request.auth != null;
+      allow list, create, update, delete: if isOperator();
+
+      match /secret/codes {
+        allow read: if isAdmin() || isOperator();
+        allow create, delete: if isOperator();
+        allow update: if (isAdmin() || isOperator())
+          && request.resource.data.keys().hasOnly(['join', 'admin'])
+          && request.resource.data.join is string && request.resource.data.join.size() >= 4
+          && request.resource.data.admin is string && request.resource.data.admin.size() >= 8
+          && request.resource.data.join != request.resource.data.admin;
+      }
+
+      match /members/{uid} {
+        allow create, update: if isOpen()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['code'])
+          && request.resource.data.code in [codes().join, codes().admin];
+        allow list, delete: if isOperator() && school().state == 'deleting';
+      }
+
+      // 학교 설정은 관리자만 고칩니다. 전담은 자기 잠금 비밀번호 때문에 locks만 바꿀 수 있습니다.
+      match /tt/config {
+        allow read: if isMember();
+        allow create: if isAdmin() || isOperator();
+        allow update: if isAdmin()
+          || (isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['locks']));
+      }
+      match /tt/{id} {
+        allow read: if isMember();
+        allow create, update: if id != 'config' && isMember();
+        allow create: if isOperator();
+        // 운영자는 삭제 중인 학교의 자료만 지우려고 읽습니다.
+        allow read, delete: if isOperator() && school().state == 'deleting';
+      }
+    }
+
+    // ---------- 학교를 나누기 전의 자료 ----------
+    // 주소만 치고 들어왔을 때 열 학교. 옮기기를 마치면 생깁니다.
+    match /public/home {
+      allow get: if request.auth != null;
+      allow write: if isOperator();
+    }
     function joinCode() {
       return get(/databases/$(database)/documents/private/join).data.code;
     }
-    // 지금의 입장 코드로 등록한 기기만 들어올 수 있습니다. 코드를 바꾸면 모두 다시 입력해야 합니다.
-    function isMember() {
+    function isOld() {
       return request.auth != null
         && exists(/databases/$(database)/documents/members/$(request.auth.uid))
         && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.code == joinCode();
     }
-
-    // 시간표 자료
     match /tt/{id} {
-      allow read, write: if isMember();
+      allow read: if isOld() || isOperator();
+      // 옮긴 뒤에는 예전 자료를 고칠 수 없습니다.
+      allow write: if isOld() && !exists(/databases/$(database)/documents/public/home);
     }
-
-    // 기기 등록: 입장 코드가 맞을 때만
     match /members/{uid} {
       allow create, update: if request.auth != null
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['code'])
         && request.resource.data.code == joinCode();
     }
+    match /private/join {
+      allow get: if isOperator();
+    }
 
-    // private/join을 비롯한 나머지는 앱에서 읽거나 쓸 수 없습니다.
+    // private/operator를 비롯한 나머지는 앱에서 읽거나 쓸 수 없습니다.
   }
 }

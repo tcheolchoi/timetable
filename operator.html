@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>학교 개설 운영자</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171315);--ink:light-dark(#1d1719,#f4edee);--mute:light-dark(#685d60,#b9acaf);--line:light-dark(#d9d0d2,#443a3d);--soft:light-dark(#f5f1f1,#231d1f);--band:light-dark(#c4371d,#7a2111);--no:light-dark(#c2210f,#ff8f7d);--yes:light-dark(#17723a,#7bd79a)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.w{max-width:960px;margin:0 auto;padding:0 max(16px,3vw)}header{background:var(--band);color:#fff;padding:20px 0}h1{font-size:clamp(26px,4vw,34px);line-height:1.1;margin:0}header .row{justify-content:space-between}
+main.w{padding-top:20px;padding-bottom:60px}h2{font-size:22px;margin:30px 0 6px}h3{font-size:18px;margin:0}p{margin:6px 0;max-width:70ch}.mu{color:var(--mute);font-size:14px}.in{padding-left:clamp(12px,3.5vw,38px)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}button,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 14px}button{cursor:pointer}button:hover:not(:disabled){border-color:var(--ink)}button:disabled{opacity:.5}button.p{background:var(--ink);color:var(--bg)}header button{background:transparent;color:#fff;border-color:#ffffff88;min-height:36px}
+.sc{border-bottom:2px solid var(--line);padding:14px 0}.cd{background:var(--soft);border-radius:8px;padding:10px 14px;margin:10px 0}.no{color:var(--no);font-weight:700}.yes{color:var(--yes);font-weight:700}.pl button{min-height:32px;border-radius:999px;font-size:14px;padding:2px 14px}.pl{margin-top:10px}
+:focus-visible{outline:3px solid var(--no);outline-offset:1px}dialog{border:0;border-radius:14px;padding:20px;width:min(480px,calc(100vw - 24px));background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0008}dialog h2{margin:0 0 6px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;max-width:92vw}#toast:empty{display:none}
+</style></head><body>
+<header><div class="w row"><h1>학교 개설 운영자</h1><button id="out" hidden>나가기</button></div></header>
+<main class="w" id="main"><p>연결하는 중입니다.</p></main><dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script type="module">
+import { firebaseConfig, newCode } from "./config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getFirestore, collection, doc, getDocFromServer, getDocsFromServer, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+// 시간표 앱의 익명 로그인과 섞이지 않게 따로 둡니다.
+const app = initializeApp(firebaseConfig, "operator"), auth = getAuth(app), fs = getFirestore(app);
+const $ = i => document.getElementById(i), h = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+const get = p => getDocFromServer(doc(fs, p)), list = p => getDocsFromServer(collection(fs, p));
+let tt; const toast = s => { $("toast").textContent = s; clearTimeout(tt); tt = setTimeout(() => $("toast").textContent = "", 4500); };
+const link = s => new URL("./?s=" + s, location.href).href, STATE = { active: "사용 중", stopped: "사용 멈춤", deleting: "삭제하다 멈춤" };
+let schools = [], codes = {}, old = null, home = "";
+
+async function load() {
+  schools = (await list("schools")).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
+  home = (await get("public/home")).data()?.s || "";
+  old = null;
+  if (!home) { const d = await list("tt"); if (d.size) old = d.docs; }
+  draw();
+}
+function draw() {
+  $("out").hidden = !auth.currentUser;
+  $("main").innerHTML = `${old ? `<h2>지금 쓰던 우리 학교 자료 옮기기</h2><div class="in"><p>학교를 나누기 전에 입력한 자료가 있습니다. 옮기면 학사일정, 전담교사, 연간시간표가 그대로 새 학교에 들어가고, 입장 코드도 지금 쓰던 것을 그대로 씁니다.</p><form class="row" data-f="move"><input name="n" maxlength="30" required placeholder="우리 학교 이름" aria-label="우리 학교 이름"><button class="p">이 자료로 우리 학교 개설</button></form></div>` : ""}
+  <h2>새 학교 개설</h2><div class="in"><p class="mu">학교 이름을 넣으면 링크와 코드 두 개가 만들어집니다.</p><form class="row" data-f="new"><input name="n" maxlength="30" required placeholder="예: 한빛초등학교" aria-label="학교 이름"><button class="p">학교 개설</button></form></div>
+  <h2>개설한 학교 ${schools.length}곳</h2><div class="in">${schools.map(s => { const c = codes[s.id]; return `<section class="sc" data-s="${h(s.id)}"><div class="row"><h3>${h(s.name)}</h3><span class="${s.state == "active" ? "yes" : "no"}">${STATE[s.state] || ""}</span><span class="mu">${h((s.at || "").slice(0, 10))} 개설${s.id == home ? " · 기본 주소로 열리는 학교" : ""}</span></div><p class="mu">${h(link(s.id))}</p>
+  ${c ? `<div class="cd"><p>입장 코드 <b>${h(c.join)}</b></p><p>관리자 코드 <b>${h(c.admin)}</b></p></div>` : ""}<div class="row pl">${s.state == "deleting" ? "" : `<button data-a="codes">${c ? "코드 숨기기" : "코드 보기"}</button><button data-a="copy">관리자에게 보낼 안내문 복사</button><button data-a="renew">코드 새로 만들기</button><button data-a="name">이름 바꾸기</button><button data-a="state">${s.state == "active" ? "사용 멈추기" : "다시 열기"}</button>`}<button data-a="del">학교 삭제</button></div></section>`; }).join("") || '<p class="mu">아직 개설한 학교가 없습니다.</p>'}</div>`;
+}
+async function open_(name, docs, join) {
+  let id; do { id = [...crypto.getRandomValues(new Uint32Array(6))].map(x => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join(""); } while (schools.some(s => s.id == id));
+  const c = { join: join || newCode(8), admin: newCode(12) }, at = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  // 자료를 다 넣은 뒤에 엽니다.
+  await setDoc(doc(fs, "schools", id), { name, state: "stopped", at });
+  await setDoc(doc(fs, "schools", id, "secret", "codes"), c);
+  for (const d of docs || []) await setDoc(doc(fs, "schools", id, "tt", d.id), d.data());
+  await updateDoc(doc(fs, "schools", id), { state: "active" });
+  codes[id] = c; return id;
+}
+const msg = (s, c) => `[${s.name}] 전담 수업 시간표를 열었습니다.\n\n■ 학교 관리자만 보세요\n링크: ${link(s.id)}\n관리자 코드: ${c.admin}\n링크로 들어가 '학교 공통 설정'을 누르고 관리자 코드를 넣으면 학급 수, 학사일정, 전담교사를 정할 수 있습니다.\n\n■ 선생님들께 보낼 내용\n링크: ${link(s.id)}\n입장 코드: ${c.join}\n처음 한 번만 코드를 넣으면 됩니다.\n\n교사 이름은 실명 대신 '영어 전담'처럼 적어 주세요. 학생 정보는 넣지 마세요.`;
+const need = async s => codes[s.id] ??= (await get(`schools/${s.id}/secret/codes`)).data();
+const ask = (html, go) => { $("dlg").innerHTML = `<form>${html}<div class="row" style="margin-top:14px"><button class="p">확인</button><button type="button" data-x>취소</button></div></form>`; $("dlg").showModal(); $("dlg").querySelector("[data-x]").onclick = () => $("dlg").close(); $("dlg").querySelector("form").onsubmit = async e => { e.preventDefault(); const v = e.target.elements.v?.value.trim(); $("dlg").close(); await run(() => go(v)); }; };
+async function run(f) { try { await f(); } catch (e) { console.error(e); toast(/permission/.test(e?.code) ? "권한이 없습니다. 보안 규칙과 운영자 계정을 확인해 주세요." : "처리하지 못했습니다. 연결을 확인하고 다시 해 주세요."); await load().catch(() => {}); } }
+const A = {
+  async codes(s) { if (codes[s.id]) delete codes[s.id]; else await need(s); draw(); },
+  async copy(s) { const c = await need(s); draw(); try { await navigator.clipboard.writeText(msg(s, c)); toast("안내문을 복사했습니다. 그 학교 관리자에게만 보내세요."); } catch { $("dlg").innerHTML = `<h2>안내문</h2><textarea readonly rows="14" style="width:100%;font:inherit">${h(msg(s, c))}</textarea><p><button data-x>닫기</button></p>`; $("dlg").showModal(); $("dlg").querySelector("[data-x]").onclick = () => $("dlg").close(); } },
+  renew(s) { ask(`<h2>${h(s.name)}</h2><p>입장 코드와 관리자 코드를 모두 새로 만들까요? 그 학교의 모든 기기가 새 코드를 다시 넣어야 합니다. 시간표는 그대로입니다.</p>`, async () => { const c = { join: newCode(8), admin: newCode(12) }; await setDoc(doc(fs, `schools/${s.id}/secret/codes`), c); codes[s.id] = c; draw(); toast("새 코드를 만들었습니다."); }); },
+  name(s) { ask(`<h2>학교 이름</h2><input name="v" required maxlength="30" value="${h(s.name)}" aria-label="학교 이름" style="width:100%">`, async v => { if (!v) return; await updateDoc(doc(fs, "schools", s.id), { name: v }); await load(); }); },
+  state(s) { const stop = s.state == "active"; ask(`<h2>${h(s.name)}</h2><p>${stop ? "사용을 멈출까요? 그 학교는 시간표를 보거나 고칠 수 없습니다. 자료는 지워지지 않고, 언제든 다시 열 수 있습니다." : "다시 열까요?"}</p>`, async () => { await updateDoc(doc(fs, "schools", s.id), { state: stop ? "stopped" : "active" }); await load(); }); },
+  del(s) { ask(`<h2>${h(s.name)} 삭제</h2><p class="no">연간시간표와 설정이 모두 지워지고 되살릴 수 없습니다.</p><p>지우려면 학교 이름을 그대로 넣으세요.</p><input name="v" required aria-label="학교 이름 확인" autocomplete="off" style="width:100%">`, async v => {
+    if (v !== s.name) return toast("이름이 달라 삭제하지 않았습니다.");
+    toast("삭제하고 있습니다. 창을 닫지 마세요."); await updateDoc(doc(fs, "schools", s.id), { state: "deleting" });
+    for (const p of ["tt", "members"]) for (const d of (await list(`schools/${s.id}/${p}`)).docs) await deleteDoc(d.ref);
+    await deleteDoc(doc(fs, `schools/${s.id}/secret/codes`)); await deleteDoc(doc(fs, "schools", s.id));
+    if (home == s.id) await deleteDoc(doc(fs, "public/home")); delete codes[s.id]; await load(); toast("학교를 삭제했습니다."); }); }
+};
+$("main").addEventListener("click", e => { const b = e.target.closest("button[data-a]"); if (!b) return; const s = schools.find(x => x.id == b.closest("[data-s]").dataset.s); if (s) run(() => A[b.dataset.a](s)); });
+$("main").addEventListener("submit", e => { e.preventDefault(); const f = e.target, n = f.elements.n.value.trim(); if (!n) return; f.querySelector("button").disabled = true;
+  run(async () => {
+    if (f.dataset.f == "new") { await open_(n); await load(); return toast(`${n}: 학교를 개설했습니다.`); }
+    toast("자료를 옮기고 있습니다. 창을 닫지 마세요.");
+    const docs = (await list("tt")).docs, join = (await get("private/join")).data()?.code, id = await open_(n, docs, join?.length >= 4 ? join : "");
+    await setDoc(doc(fs, "public/home"), { s: id }); await load(); toast(`${n}: 자료 ${docs.length}개를 옮겨 개설했습니다.`);
+  }); });
+$("out").onclick = () => signOut(auth);
+onAuthStateChanged(auth, async u => {
+  $("out").hidden = !u;
+  if (!u) { schools = []; codes = {}; $("main").innerHTML = `<h2>운영자 로그인</h2><p>운영자로 정한 구글 계정으로만 들어갈 수 있습니다.</p><p><button class="p" id="in">구글 계정으로 들어가기</button></p>`; $("in").onclick = async () => { try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { const c = e?.code || ""; toast(/unauthorized-domain/.test(c) ? "Firebase의 승인된 도메인에 이 주소를 추가해 주세요." : /operation-not-allowed|configuration-not-found/.test(c) ? "Firebase에서 구글 로그인을 먼저 켜 주세요." : /popup-blocked/.test(c) ? "팝업이 막혔습니다. 이 주소의 팝업을 허용해 주세요." : /popup-closed|cancelled/.test(c) ? "로그인을 취소했습니다." : "로그인하지 못했습니다. 잠시 뒤 다시 해 주세요."); } }; return; }
+  $("main").innerHTML = "<p>학교 목록을 불러오는 중입니다.</p>";
+  try { await load(); } catch (e) { console.error(e); $("main").innerHTML = `<h2>들어갈 수 없습니다</h2><p>${h(u.email)}은(는) 운영자로 정한 계정이 아니거나, 보안 규칙이 아직 바뀌지 않았습니다.</p>`; }
+});
+</script></body></html>
