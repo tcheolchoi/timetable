@@ -56,7 +56,7 @@ async function readCodes() {
 // 코드가 맞으면 이 기기를 등록합니다. true 맞음, false 틀림, 그 밖의 문제는 오류
 export async function join(code) {
   // 붙임표나 대문자를 빼고 넣어도 되게
-  for (const c of new Set([code, code.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/(.{4})(?=.)/g, "$1-")])) {
+  for (const c of new Set([code, code.replace(/\s/g, "").toUpperCase(), code.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/(.{4})(?=.)/g, "$1-")])) {
     try {
       await limit(setDoc(doc(fs, root + "members", auth.currentUser.uid), { code: c }), 15000);
       if (info.sid) await readCodes();
