@@ -180,7 +180,9 @@ function take(snap){if(Object.values(busy).some(Boolean)){late=snap;return}const
 function memory(){if(ready)return;mem=ready=true;status('저장 안 됨 (체험만)');boot();render()}
 
 function listen(){const tm=setTimeout(memory,15000);db.collection('tt').onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(tm);take(s)},()=>{clearTimeout(tm);ready=false;if(cloud){status('연결 끊김');return launch()}memory()})}
-async function launch(){try{if(inClaude()){db=await claude.use('db');return db?listen():memory()}gate='wait';render();cloud??=await import('./cloud.js?v=2');let S=new URLSearchParams(location.search).get('s')||'';if(!S)try{S=localStorage.getItem('tt-school')||''}catch{}const st=await cloud.connect(S);
+// 예전 깃허브 주소로 열면 새 주소로 옮겨 갑니다. 새 주소가 열리지 않는 곳에서는 그대로 씁니다.
+async function moved(){if(location.hostname!='tcheolchoi.github.io')return false;const N='https://st-tt.onrender.com/';try{await fetch(N,{mode:'no-cors',cache:'no-store',signal:AbortSignal.timeout(6000)})}catch{return false}let q=location.search;if(!q)try{const s=localStorage.getItem('tt-school');if(s)q='?s='+s}catch{}location.replace(N+q+location.hash);return true}
+async function launch(){try{if(inClaude()){db=await claude.use('db');return db?listen():memory()}gate='wait';render();if(await moved())return;cloud??=await import('./cloud.js?v=2');let S=new URLSearchParams(location.search).get('s')||'';if(!S)try{S=localStorage.getItem('tt-school')||''}catch{}const st=await cloud.connect(S);
  const go=x=>location.replace(location.pathname+'?s='+x+location.hash);if(st.startsWith('go:'))return go(st.slice(3));if(st=='none')try{localStorage.removeItem('tt-school')}catch{}
  if(S&&st!='none'&&cloud.info.sid&&new URLSearchParams(location.search).get('s')!=S)return go(S);if(cloud.info.sid&&st=='ok')try{localStorage.setItem('tt-school',S)}catch{}if(cloud.info.name)document.title=cloud.info.name+' 전담 시간표';if(st=='ok'){gate='';db=cloud.db;return listen()}gate=st;status('');render()}catch{if(inClaude())return memory();gate='down';status('');render()}}
 const GATE={wait:()=>'<p class="note">시간표에 연결하는 중입니다.</p>',

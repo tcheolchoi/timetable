@@ -25,7 +25,7 @@ const app = initializeApp(firebaseConfig, "operator"), auth = getAuth(app), fs =
 const $ = i => document.getElementById(i), h = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 const get = p => getDocFromServer(doc(fs, p)), list = p => getDocsFromServer(collection(fs, p));
 let tt; const toast = s => { $("toast").textContent = s; clearTimeout(tt); tt = setTimeout(() => $("toast").textContent = "", 4500); };
-const link = s => new URL("./?s=" + s, location.href).href, STATE = { active: "사용 중", stopped: "사용 멈춤", deleting: "삭제하다 멈춤" };
+const link = s => new URL("./?s=" + s, location.hostname == "tcheolchoi.github.io" ? "https://st-tt.onrender.com/" : location.href).href, STATE = { active: "사용 중", stopped: "사용 멈춤", deleting: "삭제하다 멈춤" };
 let schools = [], codes = {}, old = null, home = "";
 
 async function load() {

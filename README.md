@@ -3,6 +3,8 @@
 초등학교 수석교사와 전담교사, 학년 담임이 함께 쓰는 연간(1·2학기) 수업 시간표 웹앱의 시범안입니다.
 설치나 빌드가 필요 없습니다. 화면은 `index.html`, 학교 개설은 `operator.html`(설명용 예시 자료는 `sample.js`), Firebase 연결은 `cloud.js`와 `config.js`, 보안 규칙은 `firestore.rules`에 있습니다.
 
+앱 주소는 https://st-tt.onrender.com/ 입니다. 예전 깃허브 주소로 열면 이 주소로 옮겨 갑니다.
+
 ## 집에서 시작하기
 
 ```bash
