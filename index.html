@@ -88,7 +88,7 @@ label.f{display:inline-flex;flex-direction:column;font-size:14px;gap:2px}
 @media(max-width:699px){#now .bn,#now .y{display:none}}
 @media(min-width:700px){.hd:has(#now:not([hidden])) nav{grid-row:3}.hd:has(#now:not([hidden])) .st{grid-row:1}.hd #now{grid-column:1/-1;grid-row:2}}
 @media(min-width:900px){.hd:has(#now:not([hidden])) .st{grid-row:1/3}.hd #now{grid-column:1}}
-@media(min-width:1200px){.hd:has(#now:not([hidden])){grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px}.hd:has(#now:not([hidden])) nav{grid-row:2}.hd #now{grid-column:2;grid-row:1/3;justify-self:center;align-self:center;margin:-6px 0 8px}.hd:has(#now:not([hidden])) .st{grid-column:3;grid-row:1/3}}
+@media(min-width:1200px){.hd:has(#now:not([hidden])){grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px}.hd:has(#now:not([hidden])) nav{grid-row:2}.hd #now{grid-column:2;grid-row:1/3;justify-self:start;align-self:end;margin:-6px 0 6px}.hd:has(#now:not([hidden])) .st{grid-column:3;grid-row:1/3}}
 body.home header{padding-bottom:18px}body.home nav{display:none}
 .who{display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:10px;margin:10px 0 34px}.who button{background:var(--c,var(--soft));border-color:transparent;font-weight:700;font-size:20px;min-height:92px;line-height:1.3}.who button small{display:block;font-size:14px;font-weight:400}.who.t{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}.who.t button{min-height:72px;font-size:18px}
 @media(max-width:600px){.who:not(.t){grid-template-columns:repeat(3,minmax(0,1fr))}.who button{min-height:76px}}
